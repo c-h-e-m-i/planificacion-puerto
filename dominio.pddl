@@ -6,7 +6,7 @@
 
     (:predicates 
         ;containers
-        (available ?x - container) ;todos los que sean top deben ser available, como aseguramos eso?
+        (available ?x - (either container stack)) ;todos los que sean top deben ser available, como aseguramos eso?
         (onDock ?x - container ?d - dock)
 
         ;sobre las pilas
@@ -52,13 +52,12 @@
                 (not (top ?c ?s))
                 (top ?x ?s)
                 (available ?x);si x es stack da problemas
-                (not (onDock ?c ?d))
                 (not (actualHeight ?s ?n2))
                 (actualHeight ?s ?n1)
             )
     )
 
-    ;como comprobamos que pertenecen al mismo tipo? hacemos dos operadores, uno por cada tipo?
+    ;como comprobamos que pertenecen al mismo tipo? hacemos los operadores por cada tipo?
     (:action stack-different
             :parameters (?k - crane ?c - container ?s - stack ?d - dock ?h1 ?h2 - height ?x (either container stack))
             :precondition (and
@@ -72,4 +71,51 @@
             )
     )
 
+    ;se puede o debe incorporar el comportamiento de transportar el contenedor automáticamente en estas operaciones o debemos incorporar una nueva función?
+    (:action unload
+            :parameters (?k - crane ?c - container ?t - conveyor ?d1 ?d2 - dock)
+            :precondition (and
+                (located ?k ?d1)
+                (onDock ?c ?d1)
+                (direction ?t ?d1 ?d2)
+                (holding ?k ?c)
+                (emptyConveyor ?t)
+            )
+            :effect (and
+                (not (emptyConveyor ?t))
+                (not (holding ?k ?c))
+                (not (onDock ?c ?d1));revisar
+                (emptyCrane ?k)
+                (transporting ?t ?c);
+                (onDock ?c ?d2);revisar
+            )
+    )
+
+    (:action load
+            :parameters (?k - crane ?c - container ?t - conveyor ?d1 ?d2 - dock)
+            :precondition (and
+                (located ?k ?d2)
+                (onDock ?c ?d2)
+                (direction ?t ?d1 ?d2)
+                (transporting ?t ?c)
+                (emptyCrane ?k)
+            )
+            :effect (and
+                (not (emptyCrane ?k))
+                (not (transporting ?t ?c))
+                (emptyConveyor ?t)
+                (holding ?k ?c)
+            )
+    )
+
+    (:action convey
+        :parameters (?k - crane ?c - container ?t - conveyor ?d1 ?d2 - dock)
+        :precondition (and
+            ()
+        )
+        :effect (and
+            ()
+        )
+    )
+    
 )
