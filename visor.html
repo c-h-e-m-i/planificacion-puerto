@@ -358,7 +358,9 @@ function buildStatic(){
     if(cr.length){const a=G.x0-10,b=G.x1+10,top=G.beam;
       const leg=x=>`<g><path d="M${x-6} ${G.y+2}V${top}M${x+6} ${G.y+2}V${top}" stroke="#f5b700" stroke-width="3.2"/><path d="M${x-6} ${G.y}${Array.from({length:Math.floor((G.y-top)/14)},(_,i)=>`L${i%2?x-6:x+6} ${G.y-(i+1)*14}`).join('')}" fill="none" stroke="#d49b00" stroke-width="1.6"/><rect x="${x-12}" y="${G.y-2}" width="24" height="6" rx="2" fill="#3b444e"/></g>`;
       s+=leg(a)+leg(b)+`<rect x="${a-16}" y="${top-12}" width="${b-a+32}" height="13" rx="2" fill="#f5b700" stroke="#a87800" stroke-width="1.2"/><path d="M${a-14} ${top-1}${Array.from({length:Math.floor((b-a+28)/12)},(_,i)=>`L${a-14+(i+1)*12} ${i%2?top-1:top-11}`).join('')}" fill="none" stroke="#b88600" stroke-width="1.4"/>`+
-        `<rect x="${b-8}" y="${top-34}" width="36" height="22" rx="3" fill="#2b3138" stroke="#f5b700" stroke-width="1.6"/><text x="${b+10}" y="${top-18}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${cr.map(c=>U(c.name)).join('·')}</text>`;}
+        /* la cabina se ensancha con el texto (unos 8 px por carácter) y crece hacia los dos lados desde su centro */
+        (()=>{const txt=cr.map(c=>c.name.toUpperCase()).join('·'),w=Math.max(36,txt.length*8+12),cx=b+10;
+          return `<rect x="${cx-w/2}" y="${top-34}" width="${w}" height="22" rx="3" fill="#2b3138" stroke="#f5b700" stroke-width="1.6"/><text x="${cx}" y="${top-18}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${esc(txt)}</text>`;})();}
   });
   $('sStatic').innerHTML=s+labels;
   $('stage').setAttribute('viewBox',`0 0 ${g.w.toFixed(0)} ${g.h.toFixed(0)}`);

@@ -1,0 +1,6 @@
+# Detectar archivos de texto automáticamente:
+* text=auto
+
+# Forzar saltos de línea de Unix en scripts archivos PDDL:
+*.sh text eol=lf
+*.pddl text eol=lf
