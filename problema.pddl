@@ -1,4 +1,4 @@
-(define (problem portInstance)
+(define (problem original)
     (:domain port)
     (:objects   D1 D2 - dock
                 S1 S2 S3 S4 S5 S6 - stack
@@ -9,14 +9,8 @@
                 C3 C4 C7 - goal
     )
     (:init 
-        ;containers
+        ;contenedores objetivo disponibles desde el inicio
         (available C7 D1)
-        (available C1 D1)
-        (available C10 D1)
-        (available C11 D1)
-        (available C8 D2)
-        (available C2 D2)
-        (available C6 D2)
 
         ;pilas
         (attached S1 D1)
@@ -26,29 +20,28 @@
         (attached S5 D2)
         (attached S6 D2)
 
+	(top C7 S1)
         (on C7 C1)
         (on C1 S1)
 
+	(top C10 S2)
         (on C10 C9)
         (on C9 S2)
 
+	(top C11 S3)
         (on C11 S3)
 
+	(top C8 S4)
         (on C8 C4)
         (on C4 S4)
 
+	(top C2 S5)	
         (on C2 C3)
         (on C3 C5)
         (on C5 S5)
 
+	(top C6 S6)
         (on C6 S6)
-
-        (top C7 S1)
-        (top C10 S2)
-        (top C11 S3)
-        (top C8 S4)
-        (top C2 S5)
-        (top C6 S6)
 
         ;gruas
         (located K1 D1)

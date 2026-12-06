@@ -10,8 +10,8 @@
 
         ;sobre las pilas
         (attached ?x - stack ?y - dock)
-        (on ?x - container ?y - (either container stack));asegurar en qué pila está cada contenedor? (sería una buena opción separar los predicados?)
-        (top ?x - (either container stack) ?y - stack) ;asegurar que x no es un stack diferente de y (se podría quitar y directamente?)
+        (on ?x - container ?y - (either container stack))
+        (top ?x - (either container stack) ?y - stack)
         
         ;sobre la grua
         (located ?x - crane ?y - dock)
@@ -26,17 +26,16 @@
         ;alturas
         (maxHeight ?x - dock ?y - height)
         (currentHeight ?x - stack ?y - height)
-        (lower ?x ?y - height);no tienen por qué seguir el orden
-        (next ?x ?y - height);como aseguramos el orden
+        (lower ?x ?y - height)
+        (next ?x ?y - height)
     )
 
-    (:action unstack-normal
-        :parameters (?k - crane ?c - normal ?s - stack ?d - dock ?h1 ?h2 - height ?x - (either container stack))
+    (:action unstack
+        :parameters (?k - crane ?c - container ?s - stack ?d - dock ?h1 ?h2 - height ?x - (either container stack))
         :precondition (and
             (located ?k ?d)
             (attached ?s ?d)
             (emptyCrane ?k)
-            (available ?c ?d)
             (top ?c ?s)
             (on ?c ?x)
             (currentHeight ?s ?h2)
@@ -50,30 +49,6 @@
             (not (on ?c ?x))
             (top ?x ?s)
             (available ?x ?d)
-            (not (currentHeight ?s ?h2))
-            (currentHeight ?s ?h1)
-        )
-    )
-
-    (:action unstack-goal
-        :parameters (?k - crane ?c - goal ?s - stack ?d - dock ?h1 ?h2 - height ?x - (either container stack))
-        :precondition (and
-            (located ?k ?d)
-            (attached ?s ?d)
-            (emptyCrane ?k)
-            (available ?c ?d)
-            (top ?c ?s)
-            (on ?c ?x)
-            (currentHeight ?s ?h2)
-            (next ?h1 ?h2)
-        )
-        :effect (and
-            (not (emptyCrane ?k))
-            (holding ?k ?c)
-            (not (available ?c ?d))
-            (not (top ?c ?s))
-            (not (on ?c ?x))
-            (top ?x ?s)
             (not (currentHeight ?s ?h2))
             (currentHeight ?s ?h1)
         )
@@ -85,7 +60,6 @@
             (located ?k ?d)
             (attached ?s ?d)
             (holding ?k ?c)
-            (available ?x ?d)
             (top ?x ?s)
             (currentHeight ?s ?h1)
             (maxHeight ?d ?h)
@@ -111,7 +85,6 @@
             (located ?k ?d)
             (attached ?s ?d)
             (holding ?k ?c)
-            (available ?x ?d)
             (top ?x ?s)
             (currentHeight ?s ?h1)
             (maxHeight ?d ?h)

@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Visor de planes portuarios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for a planning lab: calm, precise, a little industrial
+   IDEA a port control-room monitor: the harbour drawn as a lit schematic at night
+   PICTURE the port elevation, piers, gantry cranes, belts and containers moving in time
+   COLOUR night harbour blue field, crane-safety yellow, objective green, coral/cyan per crane
+   TYPE Barlow Condensed for signage and figures + Barlow for text
+   LAYOUT title and loaders on one line, the scene full width, transport bar, then live actions + plan list */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a131b);--ink:light-dark(#0f1b26,#e7eef4);--mute:light-dark(#566573,#93a4b3);--panel:light-dark(#f1f4f6,#111e29);--line:light-dark(#dae1e7,#223240);--y:#f5b700;--yi:#231a00;--ok:light-dark(#1f7a4c,#5fd497);--bad:light-dark(#c0392b,#ff8a7a);--sea:#0f2b3f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1600px;height:100%;margin:0 auto;padding:14px max(16px,2vw) 10px;display:flex;flex-direction:column}
+button,.btn{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-bottom:10px}
+h1{font:700 clamp(28px,4vw,40px)/1.05 'Barlow Condensed',sans-serif;letter-spacing:-.01em;margin:0}
+.files{color:var(--mute);font-size:14px;margin-top:4px;display:flex;flex-wrap:wrap;gap:6px 14px}
+.files b{color:var(--ink);font-weight:600}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--y);color:var(--yi);font-weight:600}
+.load{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:15px}
+.btn:hover{border-color:var(--mute)}
+.btn:focus-visible,.play:focus-visible,input:focus-visible,textarea:focus-visible,.row:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.btn svg{width:18px;height:18px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+#paste{display:none;margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#paste.on{display:block}
+#paste textarea{width:100%;min-height:150px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+#paste .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.primary{background:var(--y);color:var(--yi);border-color:var(--y)}
+#msg{display:none;margin:0 0 14px;padding:10px 14px;border-radius:10px;border:1px solid var(--bad);color:var(--bad);font-size:15px}
+#msg.on{display:block}
+#msg ul{margin:4px 0 0;padding-left:20px}
+</style>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Visor de planes del puerto</h1>
+    <div class="files"><span>Problema: <b id="fProb">—</b></span><span>Plan: <b id="fPlan">—</b></span><span id="sampleTag" class="tag">Ejemplo del enunciado</span></div>
+  </div>
+  <div class="load">
+    <label class="btn" for="inProb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Problema (.pddl)</label>
+    <input id="inProb" type="file" accept=".pddl,.txt,text/plain">
+    <button class="btn" id="bPlan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>Plan</button>
+  </div>
+</header>
+
+<div id="paste">
+  <textarea id="planTxt" spellcheck="false" placeholder="0.000: (unstack k2 c2 s5 d2 h2 h3 c3) [0.001]"></textarea>
+  <div class="acts">
+    <button class="btn primary" id="bLoadTxt" type="button">Cargar plan</button>
+    <label class="btn" for="inPlan">Abrir archivo…</label>
+    <input id="inPlan" type="file" accept=".txt,.sol,.plan,.pddl,text/plain">
+    <button class="btn" id="bCancel" type="button">Cerrar</button>
+  </div>
+</div>
+<div id="msg"></div>
+
+<style>
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
+.left{display:flex;flex-direction:column;min-height:0}
+.stage{position:relative;flex:1;min-height:240px;border-radius:16px;overflow:hidden;background:linear-gradient(#173b55,#0c2233)}
+#stage{display:block;width:100%;height:100%}
+#stage text{font-family:'Barlow Condensed',sans-serif}
+#stage .lb{paint-order:stroke;stroke:#10283a;stroke-width:5px;stroke-linejoin:round}
+.drop{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,30,45,.72);color:#fff;font:600 28px 'Barlow Condensed',sans-serif;z-index:9}
+.drop.on{display:grid}
+</style>
+<div class="main"><div class="left">
+<div class="stage"><svg id="stage" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Escena del puerto con muelles, grúas, cintas y contenedores">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173b55"/><stop offset="1" stop-color="#0c2233"/></linearGradient>
+    <pattern id="wave" width="36" height="12" patternUnits="userSpaceOnUse"><path d="M0 8q9-6 18 0t18 0" fill="none" stroke="#2c5877" stroke-width="1.4"/></pattern>
+    <g id="pile"><rect x="-3" y="0" width="6" height="34" fill="#55626e"/><rect x="-3" y="0" width="2" height="34" fill="#7d8a96"/></g>
+  </defs>
+  <g id="sStatic"></g><g id="sDyn"></g>
+</svg></div>
+
+<style>
+.bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 20px;padding:10px 4px 2px}
+.clock{font:700 clamp(30px,4vw,42px)/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock small{font:500 15px/1.3 Barlow,sans-serif;color:var(--mute);display:block;margin-top:4px;white-space:nowrap}
+.ctl{display:flex;align-items:center;justify-content:center;gap:10px}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;cursor:pointer}
+.ib svg{width:20px;height:20px}
+.play{width:60px;height:60px;border-radius:50%;border:0;background:var(--y);color:var(--yi);display:grid;place-items:center;cursor:pointer}
+.play svg{width:26px;height:26px}
+.speed{min-width:58px;font-variant-numeric:tabular-nums}
+#verdict{font-weight:600;font-size:15px;text-align:right;max-width:260px}
+.tl{position:relative;height:44px;margin:0 4px}
+.ticks{position:absolute;left:9px;right:9px;top:8px;height:10px}
+.ticks i{position:absolute;top:0;width:3px;height:10px;border-radius:2px;transform:translateX(-1px)}
+#seek{position:absolute;inset:14px 0 0;width:100%;margin:0;accent-color:var(--y);height:24px}
+@media (max-width:640px){.bar{grid-template-columns:1fr auto}.ctl{grid-column:1/-1;order:3}#verdict{text-align:right}}
+</style>
+<div class="bar">
+  <div class="clock"><span id="clk">0.0 s</span><small id="clkSub">de 0.0 s</small></div>
+  <div class="ctl">
+    <button class="ib" id="bRestart" type="button" aria-label="Reiniciar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg></button>
+    <button class="ib" id="bPrev" type="button" aria-label="Acción anterior"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="play" id="bPlay" type="button" aria-label="Reproducir"><svg id="icoPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l14 8-14 8z"/></svg></button>
+    <button class="ib" id="bNext" type="button" aria-label="Acción siguiente"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button class="btn speed" id="bSpeed" type="button" aria-label="Velocidad">1×</button>
+  </div>
+  <div id="verdict"></div>
+</div>
+<div class="tl"><div class="ticks" id="ticks"></div><input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Instante del plan"></div>
+
+<style>
+.side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.pan.grow{flex:1;min-height:0;display:flex;flex-direction:column}
+#active{min-height:96px}
+.pan{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.pan h2{font:600 20px/1.2 'Barlow Condensed',sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;gap:10px}
+.pan h2 span{font:500 14px Barlow,sans-serif;color:var(--mute)}
+.act{padding:10px 0;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0;padding-top:2px}
+.act p{margin:0;font-weight:600}
+.act code,.row code{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);overflow-wrap:anywhere}
+.prog{height:5px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}
+.prog i{display:block;height:100%}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:1px;flex:none}
+.empty{color:var(--mute);margin:2px 0}
+.goals{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.g{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;white-space:nowrap}
+.g.ok{border-color:var(--ok);color:var(--ok)}
+#list{flex:1;min-height:0;overflow:auto;margin:0 -6px}
+.row{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:2px 10px;padding:7px 8px;border-radius:8px;cursor:pointer;align-items:baseline}
+.row:hover{background:var(--bg)}
+.row .t{font:600 15px 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;color:var(--mute);text-align:right;white-space:nowrap}
+.row .d{display:flex;align-items:baseline}
+.row.done{opacity:.55}
+.row.on{background:var(--bg);box-shadow:inset 3px 0 0 var(--y);opacity:1}
+.row.err .d{color:var(--bad)}
+.row .e{grid-column:2;font-size:14px;color:var(--bad)}
+footer{margin-top:8px;color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 18px}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:5px;padding:1px 5px;background:var(--panel)}
+@media (max-width:900px){html,body,.wrap{height:auto}.main{grid-template-columns:1fr}.stage{flex:none;min-height:0}#stage{height:auto}#list{max-height:420px}}
+</style>
+</div>
+<aside class="side">
+  <section class="pan">
+    <h2>En ejecución <span id="nowT"></span></h2>
+    <div id="active"></div>
+  </section>
+  <section class="pan">
+    <h2>Objetivos <span id="goalSum"></span></h2>
+    <div class="goals" id="goals"></div>
+  </section>
+  <section class="pan grow">
+    <h2>Plan <span id="planSum"></span></h2>
+    <div id="list"></div>
+  </section>
+</aside>
+</div>
+<footer>
+  <span>1 paso del plan = 1 s de reproducción a 1×</span>
+  <span><kbd>Espacio</kbd> reproducir/pausa · <kbd>←</kbd><kbd>→</kbd> acción anterior/siguiente · <kbd>Inicio</kbd> reiniciar</span>
+  <span>También puedes arrastrar los ficheros a la página</span>
+</footer>
+</div>
+<div class="drop" id="drop">Suelta el problema o el plan</div>
+
+<script>
+{
+const SAMPLE_PROBLEM = `(define (problem portInstance)
+  (:domain port)
+  (:objects D1 D2 - dock
+            S1 S2 S3 S4 S5 S6 - stack
+            K1 K2 - crane
+            T1 T2 - conveyor
+            H0 H1 H2 H3 - height
+            C1 C2 C5 C6 C8 C9 C10 C11 - normal
+            C3 C4 C7 - goal)
+  (:init (available C7 D1)
+    (attached S1 D1) (attached S2 D1) (attached S3 D1)
+    (attached S4 D2) (attached S5 D2) (attached S6 D2)
+    (on C7 C1) (on C1 S1) (on C10 C9) (on C9 S2) (on C11 S3)
+    (on C8 C4) (on C4 S4) (on C2 C3) (on C3 C5) (on C5 S5) (on C6 S6)
+    (top C7 S1) (top C10 S2) (top C11 S3) (top C8 S4) (top C2 S5) (top C6 S6)
+    (located K1 D1) (located K2 D2) (emptyCrane K1) (emptyCrane K2)
+    (direction T1 D1 D2) (direction T2 D2 D1) (emptyConveyor T1) (emptyConveyor T2)
+    (maxHeight D1 H3) (maxHeight D2 H3)
+    (currentHeight S1 H2) (currentHeight S2 H2) (currentHeight S3 H1)
+    (currentHeight S4 H2) (currentHeight S5 H3) (currentHeight S6 H1)
+    (next H0 H1) (next H1 H2) (next H2 H3))
+  (:goal (and (available C3 D1) (available C4 D1) (available C7 D1))))`;
+const SAMPLE_PLAN = `; planificador: ejemplo (plan óptimo, grúas en paralelo)
+; acciones: 12
+; pasos_paralelos: 10
+0.000: (unstack k2 c2 s5 d2 h2 h3 c3) [0.001]
+0.001: (stack-normal k2 c2 s6 d2 h3 h1 h2 c6) [0.001]
+0.002: (unstack k2 c3 s5 d2 h1 h2 c5) [0.001]
+0.003: (unload k2 c3 t2 d2 d1) [0.001]
+0.004: (unstack k2 c8 s4 d2 h1 h2 c4) [0.001]
+0.004: (load k1 c3 t2 d2 d1) [0.001]
+0.005: (stack-normal k2 c8 s6 d2 h3 h2 h3 c2) [0.001]
+0.005: (stack-goal k1 c3 s3 d1 h3 h1 h2 c11) [0.001]
+0.006: (unstack k2 c4 s4 d2 h0 h1 s4) [0.001]
+0.007: (unload k2 c4 t2 d2 d1) [0.001]
+0.008: (load k1 c4 t2 d2 d1) [0.001]
+0.009: (stack-goal k1 c4 s1 d1 h3 h2 h3 c7) [0.001]`;
+
+const CW=56, CH=28, SLOT=70, GAPX=150, M=40;
+const CRANE_COLS=['#ff6b4a','#4cc9f0','#c39bff','#ff5fa2','#ffd166'];
+const NORM=['#6f7b87','#454f59','#97a2ad'];
+const GOALC=['#2f9e64','#1b6942','#6fcc98'];
+const PH={unstack:{m:.35,g:.6},stack:{m:.35,g:.6},unload:{m:.35,g:.5},load:{m:.45,g:.6},other:{m:.35,g:.6}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const U=s=>esc(String(s||'?').toUpperCase());
+const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+const lerp=(a,b,u)=>a+(b-a)*u;
+const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h;};
+
+let W=null, PLAN=null, t=0, playing=false, speed=1, last=0, sample=true, names={prob:'',plan:''};
+
+/* ---------- PDDL problem ---------- */
+function sexp(text){
+  const tk=text.replace(/;[^\n]*/g,' ').toLowerCase().match(/\(|\)|[^\s()]+/g)||[];
+  let i=0;
+  const rd=()=>{const x=tk[i++];if(x!=='(')return x;const l=[];while(i<tk.length&&tk[i]!==')')l.push(rd());i++;return l;};
+  const out=[];while(i<tk.length)out.push(rd());return out;
+}
+function parseProblem(text){
+  const root=sexp(text).find(x=>Array.isArray(x)&&x[0]==='define');
+  if(!root||!root.some(x=>Array.isArray(x)&&x[0]==='problem'))throw new Error('El fichero no parece un problema PDDL: falta (define (problem …)).');
+  const sec=k=>root.find(x=>Array.isArray(x)&&x[0]===k)||[];
+  const objs={},order=[];let pend=[];const ob=sec(':objects');
+  for(let j=1;j<ob.length;j++){const x=ob[j];if(x==='-'){let ty=ob[++j];if(Array.isArray(ty))ty=ty[1];pend.forEach(n=>{objs[n]=ty;order.push(n)});pend=[];}else if(typeof x==='string')pend.push(x);}
+  pend.forEach(n=>{objs[n]='object';order.push(n)});
+  const init=sec(':init').slice(1).filter(f=>Array.isArray(f)&&typeof f[0]==='string'&&f[0]!=='=');
+  const F=p=>init.filter(f=>f[0]===p);
+  const goals=[];const walk=g=>{if(!Array.isArray(g)||g[0]==='not')return;if(g[0]==='available'&&g.length===3)goals.push({c:g[1],d:g[2]});else g.forEach(walk);};
+  walk(sec(':goal'));
+  const byType=ty=>order.filter(n=>objs[n]===ty);
+  const succ={},pred=new Set();F('next').forEach(f=>{succ[f[1]]=f[2];pred.add(f[2]);});
+  const lvl={};let h=byType('height').find(x=>!pred.has(x))||Object.keys(succ).find(x=>!pred.has(x));let k=0;
+  while(h&&lvl[h]===undefined){lvl[h]=k++;h=succ[h];}
+  const L=x=>lvl[x]??parseInt((x.match(/\d+/)||['3'])[0]);
+  const dockNames=byType('dock').length?byType('dock'):[...new Set(F('attached').map(f=>f[2]))];
+  const docks=dockNames.map(name=>({name,stacks:[],maxH:3}));
+  const dock=n=>docks.find(d=>d.name===n);
+  F('maxheight').forEach(f=>{const d=dock(f[1]);if(d)d.maxH=L(f[2]);});
+  const stackDock={};
+  const stackNames=byType('stack').length?byType('stack'):F('attached').map(f=>f[1]);
+  stackNames.forEach(s=>{const f=F('attached').find(f=>f[1]===s);if(f&&dock(f[2])){dock(f[2]).stacks.push(s);stackDock[s]=f[2];}});
+  const above={};F('on').forEach(f=>{above[f[2]]=f[1];});
+  const containers=new Set([...F('on').map(f=>f[1]),...F('holding').map(f=>f[2]),...F('transporting').map(f=>f[2]),...goals.map(g=>g.c),...order.filter(n=>['normal','goal','container'].includes(objs[n]))]);
+  const st={stacks:{},hold:{},belt:{},since:{},arr:{},tx:{}};
+  Object.keys(stackDock).forEach(s=>{const a=[];let c=s,guard=0;while(above[c]&&guard++<99){c=above[c];a.push(c);}st.stacks[s]=a;});
+  const cranes={};let ci=0;
+  (byType('crane').length?byType('crane'):F('located').map(f=>f[1])).forEach(c=>{const f=F('located').find(f=>f[1]===c);if(f)cranes[c]={name:c,dock:f[2],col:CRANE_COLS[ci++%CRANE_COLS.length]};});
+  F('holding').forEach(f=>{st.hold[f[1]]=f[2];});
+  const belts={};F('direction').forEach(f=>{belts[f[1]]={name:f[1],from:f[2],to:f[3]};});
+  F('transporting').forEach(f=>{st.belt[f[1]]=f[2];st.since[f[1]]=-1;st.arr[f[1]]=0;});
+  const cnt={};goals.forEach(g=>cnt[g.d]=(cnt[g.d]||0)+1);
+  const goalDock=dock(Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0])||docks[0];
+  if(!docks.length)throw new Error('El problema no declara ningún muelle (tipo dock).');
+  return {objs,docks,dock,stackDock,containers,cranes,belts,goals,goalSet:new Set(goals.map(g=>g.c)),goalDock,init:st,
+    isGoal:c=>objs[c]==='goal'||goals.some(g=>g.c===c)};
+}
+
+/* ---------- layout ---------- */
+function layout(){
+  const G=W.goalDock,others=W.docks.filter(d=>d!==G);
+  const seq=[...others.filter((_,i)=>i%2).reverse(),G,...others.filter((_,i)=>!(i%2))];
+  const pos=new Map(seq.map((d,i)=>[d,i])),row=d=>d===G?0:1;
+  seq.forEach(d=>{d.ports={L:[],R:[]};});
+  Object.values(W.belts).forEach(b=>{const A=W.dock(b.from),B=W.dock(b.to);if(!A||!B||A===B)return;
+    [[A,B],[B,A]].forEach(([X,Y])=>{const side=pos.get(Y)>pos.get(X)?'R':'L';X.ports[side].push({b:b.name,other:Y,same:row(X)===row(Y),side});});});
+  seq.forEach(d=>['L','R'].forEach(sd=>d.ports[sd].sort((p,q)=>pos.get(p.other)-pos.get(q.other)||(p.same&&sd==='L'?q.b.localeCompare(p.b):p.b.localeCompare(q.b)))));
+  const topH=G.maxH,botH=Math.max(0,...others.map(d=>d.maxH));
+  const y0=M+(topH+1.8)*CH+58,y1=y0+200+(botH+1.8)*CH+58;
+  const geo={stackX:{},port:{}};let x=M+14;
+  seq.forEach(d=>{
+    const Lp=d.ports.L.length,Rp=d.ports.R.length,n=Math.max(d.stacks.length,1);
+    d.ports.L.forEach((p,i)=>{p.x=x+SLOT*(i+.5);});
+    const s0=x+Lp*SLOT+(Lp?22:0);
+    d.stacks.forEach((s,j)=>{geo.stackX[s]=s0+SLOT*(j+.5);});
+    const r0=s0+n*SLOT+(Rp?22:0);
+    d.ports.R.forEach((p,i)=>{p.x=r0+SLOT*(i+.5);});
+    d.g={x0:x,s0,s1:s0+n*SLOT,x1:r0+Rp*SLOT,y:row(d)?y1:y0,row:row(d)};
+    d.g.beam=d.g.y-(d.maxH+1.8)*CH-30;d.g.rest=d.g.beam+30;
+    [...d.ports.L,...d.ports.R].forEach(p=>{p.y=d.g.y;(geo.port[d.name]||(geo.port[d.name]={}))[p.b]=p;});
+    x=d.g.x1+GAPX;
+  });
+  geo.w=x-GAPX+M+14;geo.h=(others.length?y1:y0)+96;
+  Object.values(W.belts).forEach(b=>{
+    const A=W.dock(b.from),B=W.dock(b.to),pa=geo.port[b.from]?.[b.name],pb=geo.port[b.to]?.[b.name];
+    if(!pa||!pb)return;
+    const P0=[pa.x,pa.y+9],P3=[pb.x,pb.y+9],dy=Math.abs(P3[1]-P0[1]);
+    const ctrl=(p,X,Y,P)=>{const sg=p.side==='R'?1:-1;
+      if(X.g.row===Y.g.row)return[P[0]+sg*70,P[1]+130];
+      if(X.g.row===0)return[P[0],P[1]+dy*.55];
+      return[P[0]+sg*dy*.45,P[1]-dy*.45];};
+    b.P=[P0,ctrl(pa,A,B,P0),ctrl(pb,B,A,P3),P3];
+  });
+  W.geo=geo;
+}
+const bez=(P,u)=>{const v=1-u;return[0,1].map(k=>v*v*v*P[0][k]+3*v*v*u*P[1][k]+3*v*u*u*P[2][k]+u*u*u*P[3][k]);};
+const bezD=(P,u)=>{const v=1-u;return[0,1].map(k=>3*v*v*(P[1][k]-P[0][k])+6*v*u*(P[2][k]-P[1][k])+3*u*u*(P[3][k]-P[2][k]));};
+const stackX=s=>W.geo.stackX[s];
+const portOf=(dk,b)=>W.geo.port[dk]?.[b];
+const dockOfCrane=k=>W.dock(W.cranes[k]?.dock);
+
+/* ---------- static scene ---------- */
+function boxSVG(c,cx,top,hl,ok,over){
+  const col=W.isGoal(c)?GOALC:NORM;
+  return `<g transform="translate(${(cx-CW/2).toFixed(1)},${top.toFixed(1)})">${hl||over?`<rect x="-3" y="-3" width="${CW+6}" height="${CH+6}" rx="4" fill="${over?'rgba(255,90,70,.25)':'none'}" stroke="${over?'#ff5a46':'#ffd34d'}" stroke-width="2.4"/>`:''}`+
+    `<rect width="${CW}" height="${CH}" rx="2.5" fill="${col[0]}" stroke="${col[1]}" stroke-width="1.4"/>`+
+    `<path d="M6 4V${CH-4}M11 4V${CH-4}M${CW-11} 4V${CH-4}M${CW-6} 4V${CH-4}" stroke="${col[2]}" stroke-width="1.3"/>`+
+    `<text x="${CW/2}" y="${CH/2+5}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${U(c)}</text>`+
+    (ok?`<circle cx="${CW-1}" cy="1" r="7" fill="#fff"/><path d="M${CW-4.5} 1l2.5 2.5 4.5-5" stroke="${GOALC[1]}" stroke-width="2" fill="none"/>`:'')+`</g>`;
+}
+function buildStatic(){
+  const g=W.geo;let labels='';let s='';
+  const avoid=W.docks.map(d=>({l:d.g.x0-32,r:d.g.x1+32,t:d.g.beam-40,b:d.g.y+86}));
+  W.docks.forEach(d=>{const G=d.g;
+    s+=`<rect x="${G.x0-30}" y="${G.y+14}" width="${G.x1-G.x0+60}" height="40" fill="url(#wave)" opacity=".9"/>`;
+    for(let x=G.s0+6;x<G.s1;x+=26)s+=`<use href="#pile" x="${x}" y="${G.y+12}"/>`;});
+  Object.values(W.belts).forEach(b=>{if(!b.P)return;const P=b.P,d=`M${P[0]}C${P[1]} ${P[2]} ${P[3]}`;
+    s+=`<path d="${d}" fill="none" stroke="#1c2229" stroke-width="20" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#3a434d" stroke-width="15" stroke-linecap="round"/><path id="rl-${esc(b.name)}" d="${d}" fill="none" stroke="#5d6975" stroke-width="15" stroke-dasharray="2 9"/>`;
+    [.3,.5,.7].forEach(u=>{const p=bez(P,u),q=bezD(P,u),a=Math.atan2(q[1],q[0])*180/Math.PI;s+=`<path d="M-5-5L4 0-5 5" transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) rotate(${a.toFixed(1)})" fill="none" stroke="#c9d6e2" stroke-width="2.2" stroke-linecap="round"/>`;});
+    const mate=Object.values(W.belts).find(o=>o!==b&&o.P&&[o.from,o.to].sort().join()===[b.from,b.to].sort().join());
+    const sd=mate&&bez(mate.P,.42)[0]>bez(P,.42)[0]?-1:1,txt=`${U(b.name)} · ${U(b.from)}→${U(b.to)}`,tw=txt.length*7.2;
+    /* busca un punto de la cinta donde la etiqueta no pise ningún muelle ni otra etiqueta */
+    const boxAt=u=>{const p=bez(P,u),x=p[0]+sd*20;return{x,y:p[1]+5,l:sd<0?x-tw:x,r:sd<0?x:x+tw,t:p[1]-11,b:p[1]+9};};
+    const hit=q=>avoid.some(o=>q.l<o.r&&q.r>o.l&&q.t<o.b&&q.b>o.t);
+    const us=[.42,.38,.46,.34,.5,.3,.54,.26,.58,.22,.62,.66,.18,.7];
+    let q=boxAt(.42);for(const u of us){const c=boxAt(u);if(!hit(c)){q=c;break;}}
+    avoid.push(q);
+    labels+=`<text class="lb" x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" text-anchor="${sd<0?'end':'start'}" font-size="16" font-weight="600" fill="#cfe0ee">${txt}</text>`;});
+  W.docks.forEach(d=>{const G=d.g;
+    s+=`<rect x="${G.s0-12}" y="${G.y}" width="${G.s1-G.s0+24}" height="14" rx="2" fill="#c7ced6"/><rect x="${G.s0-12}" y="${G.y}" width="${G.s1-G.s0+24}" height="3" fill="#f5b700"/>`;
+    d.stacks.forEach(st=>{const x=stackX(st);s+=`<rect x="${x-CW/2-3}" y="${G.y-5}" width="${CW+6}" height="5" fill="#e9c46a" stroke="#9c7a24" stroke-width="1"/><text x="${x}" y="${G.y+12}" text-anchor="middle" font-size="12" font-weight="600" fill="#33404c">${U(st)}</text>`;});
+    [...d.ports.L,...d.ports.R].forEach(p=>{s+=`<rect x="${p.x-CW/2-4}" y="${G.y}" width="${CW+8}" height="18" rx="9" fill="#1c2229"/><rect x="${p.x-CW/2}" y="${G.y+3}" width="${CW}" height="12" rx="6" fill="#4a5560"/>`;
+      for(let i=0;i<4;i++)s+=`<circle cx="${p.x-21+i*14}" cy="${G.y+9}" r="3" fill="#8796a5"/>`;});
+    const mh=G.y-d.maxH*CH-2;
+    s+=`<path d="M${G.s0-8} ${mh}H${G.s1+8}" stroke="#7fa3bf" stroke-width="1.2" stroke-dasharray="5 5" opacity=".7"/><text class="lb" x="${G.s0+2}" y="${mh-6}" font-size="13" fill="#9dbbd2">máx. ${d.maxH}</text>`;
+    const dest=W.goals.some(x=>x.d===d.name),label=`Muelle ${U(d.name)}${dest?' · destino':''}`;
+    s+=`<text class="lb" x="${(G.x0+G.x1)/2}" y="${G.y+76}" text-anchor="middle" font-size="20" font-weight="700" fill="${dest?'#7fe0a8':'#e3edf5'}">${label}</text>`;
+    const cr=Object.values(W.cranes).filter(c=>c.dock===d.name);
+    if(cr.length){const a=G.x0-10,b=G.x1+10,top=G.beam;
+      const leg=x=>`<g><path d="M${x-6} ${G.y+2}V${top}M${x+6} ${G.y+2}V${top}" stroke="#f5b700" stroke-width="3.2"/><path d="M${x-6} ${G.y}${Array.from({length:Math.floor((G.y-top)/14)},(_,i)=>`L${i%2?x-6:x+6} ${G.y-(i+1)*14}`).join('')}" fill="none" stroke="#d49b00" stroke-width="1.6"/><rect x="${x-12}" y="${G.y-2}" width="24" height="6" rx="2" fill="#3b444e"/></g>`;
+      s+=leg(a)+leg(b)+`<rect x="${a-16}" y="${top-12}" width="${b-a+32}" height="13" rx="2" fill="#f5b700" stroke="#a87800" stroke-width="1.2"/><path d="M${a-14} ${top-1}${Array.from({length:Math.floor((b-a+28)/12)},(_,i)=>`L${a-14+(i+1)*12} ${i%2?top-1:top-11}`).join('')}" fill="none" stroke="#b88600" stroke-width="1.4"/>`+
+        `<rect x="${b-8}" y="${top-34}" width="36" height="22" rx="3" fill="#2b3138" stroke="#f5b700" stroke-width="1.6"/><text x="${b+10}" y="${top-18}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${cr.map(c=>U(c.name)).join('·')}</text>`;}
+  });
+  $('sStatic').innerHTML=s+labels;
+  $('stage').setAttribute('viewBox',`0 0 ${g.w.toFixed(0)} ${g.h.toFixed(0)}`);
+}
+
+/* ---------- plan ---------- */
+function parsePlan(text){
+  const meta={},acts=[];
+  text.split(/\r?\n/).forEach(line=>{
+    const mm=line.match(/^\s*;\s*([a-záéíóúñ_ ]{2,30}?)\s*:\s*(.+)$/i);if(mm){meta[mm[1].trim().toLowerCase()]=mm[2].trim();return;}
+    const l=line.replace(/;.*$/,'').trim();if(!l)return;
+    const m=l.match(/^(?:step\s+)?(?:(\d+(?:\.\d+)?)\s*:)?\s*\(?\s*([^()[\]]+?)\s*\)?\s*(?:\[\s*(\d+(?:\.\d+)?)\s*\])?$/i);
+    if(!m||(m[1]==null&&!l.includes('(')))return;
+    const parts=m[2].trim().toLowerCase().split(/\s+/);
+    if(!/^[a-z][a-z0-9_-]*$/.test(parts[0]))return;
+    acts.push({t:m[1]!=null?+m[1]:null,d:m[3]!=null?+m[3]:null,name:parts[0],args:parts.slice(1),raw:'('+parts.join(' ')+')'});
+  });
+  if(!acts.length)throw new Error('No encuentro acciones en el plan. Formato esperado: 0.000: (accion args) [0.001]');
+  let unit=1;
+  if(acts.some(a=>a.t==null)){acts.forEach((a,i)=>{a.t=i;a.d=null;});}
+  else{const ds=acts.map(a=>a.d).filter(x=>x>0),ts=[...new Set(acts.map(a=>a.t))].sort((a,b)=>a-b),gaps=ts.slice(1).map((x,i)=>x-ts[i]).filter(x=>x>1e-9);
+    unit=ds.length?Math.min(...ds):gaps.length?Math.min(...gaps):1;}
+  const r=x=>Math.round(x*1e6)/1e6;
+  acts.forEach((a,i)=>{a.i=i;a.T=r(a.t/unit);a.D=r((a.d||unit)/unit)||1;a.E=r(a.T+a.D);});
+  return {acts,meta,unit};
+}
+function bind(a){
+  const ty=n=>W.objs[n],isC=n=>W.containers.has(n),find=t=>a.args.find(x=>ty(x)===t);
+  const n=a.name;a.kind=n.startsWith('unstack')?'unstack':n.startsWith('stack')?'stack':n.startsWith('unload')?'unload':n.startsWith('load')?'load':'other';
+  Object.assign(a,PH[a.kind]);
+  a.k=ty(a.args[0])==='crane'?a.args[0]:find('crane')||a.args[0];
+  a.c=isC(a.args[1])?a.args[1]:a.args.find(isC)||a.args[1];
+  if(a.kind==='stack'||a.kind==='unstack'){a.s=ty(a.args[2])==='stack'?a.args[2]:find('stack')||a.args[2];a.x=a.args[a.args.length-1];}
+  if(a.kind==='unload'||a.kind==='load')a.b=find('conveyor')||a.args[2];
+}
+function cloneSt(s){return{stacks:Object.fromEntries(Object.entries(s.stacks).map(([k,v])=>[k,v.slice()])),hold:{...s.hold},belt:{...s.belt},since:{...s.since},arr:{...s.arr},tx:{...s.tx}};}
+function targetX(a){const d=W.cranes[a.k]?.dock;if(a.kind==='stack'||a.kind==='unstack')return stackX(a.s);const p=portOf(d,a.b);return p?p.x:undefined;}
+function apply(st,a,errs){
+  const E=m=>{if(errs)errs.push({i:a.i,msg:m});};
+  if(a.kind==='other'){E(`acción desconocida «${a.name}»`);return;}
+  if(!a.k||!W.cranes[a.k]){E(`no encuentro la grúa ${U(a.k)}`);return;}
+  if(!a.c||!W.containers.has(a.c)){E(`no encuentro el contenedor ${U(a.c)}`);return;}
+  const kd=W.cranes[a.k].dock;
+  const rm=c=>{Object.values(st.stacks).forEach(v=>{const j=v.indexOf(c);if(j>=0)v.splice(j,1);});Object.keys(st.hold).forEach(k=>{if(st.hold[k]===c)st.hold[k]=null;});Object.keys(st.belt).forEach(b=>{if(st.belt[b]===c)st.belt[b]=null;});};
+  if(a.kind==='unstack'||a.kind==='stack'){
+    const v=st.stacks[a.s];if(!v){E(`pila desconocida ${U(a.s)}`);return;}
+    if(W.stackDock[a.s]!==kd)E(`${U(a.k)} no está en el muelle de ${U(a.s)}`);
+    if(a.kind==='unstack'){
+      if(st.hold[a.k])E(`${U(a.k)} ya sostiene ${U(st.hold[a.k])}`);
+      const j=v.indexOf(a.c);if(j<0)E(`${U(a.c)} no está en ${U(a.s)}`);else if(j!==v.length-1)E(`${U(a.c)} no está en la cima de ${U(a.s)}`);
+      rm(a.c);st.hold[a.k]=a.c;
+    }else{
+      if(st.hold[a.k]!==a.c)E(`${U(a.k)} no sostiene ${U(a.c)}`);
+      if(v.length>=W.dock(kd).maxH)E(`${U(a.s)} supera la altura máxima`);
+      rm(a.c);v.push(a.c);
+    }
+  }else{
+    const b=W.belts[a.b];if(!b){E(`cinta desconocida ${U(a.b)}`);return;}
+    if(a.kind==='unload'){
+      if(b.from!==kd)E(`${U(a.b)} no sale del muelle de ${U(a.k)}`);
+      if(st.hold[a.k]!==a.c)E(`${U(a.k)} no sostiene ${U(a.c)}`);
+      if(st.belt[a.b])E(`${U(a.b)} ya lleva ${U(st.belt[a.b])}`);
+      rm(a.c);st.belt[a.b]=a.c;st.since[a.b]=a.T+a.g*a.D;st.arr[a.b]=a.arrival;
+    }else{
+      if(b.to!==kd)E(`${U(a.b)} no llega al muelle de ${U(a.k)}`);
+      if(st.hold[a.k])E(`${U(a.k)} ya sostiene ${U(st.hold[a.k])}`);
+      if(st.belt[a.b]!==a.c)E(`${U(a.c)} no está en ${U(a.b)}`);
+      rm(a.c);st.hold[a.k]=a.c;
+    }
+  }
+  const x=targetX(a);if(x!==undefined)st.tx[a.k]=x;
+}
+function simulate(){
+  const A=PLAN.acts;A.forEach(bind);
+  const byStart=A.slice().sort((p,q)=>p.T-q.T||p.i-q.i);
+  byStart.forEach(a=>{if(a.kind!=='unload')return;
+    const l=byStart.find(x=>x.kind==='load'&&x.b===a.b&&x.c===a.c&&x.T>=a.T);
+    const since=a.T+a.g*a.D;a.arrival=Math.max(since+.2,l?l.T+l.m*l.D:since+1.2);});
+  const errs=[],busy={};let st=cloneSt(W.init);
+  byStart.forEach(a=>{if(a.k&&busy[a.k]>a.T+1e-9)errs.push({i:a.i,msg:`${U(a.k)} aún está ocupada con otra acción`});if(a.k)busy[a.k]=a.E;apply(st,a,errs);});
+  PLAN.errs=errs;PLAN.final=st;
+  const byEnd=A.slice().sort((p,q)=>p.E-q.E||p.T-q.T||p.i-q.i);
+  st=cloneSt(W.init);PLAN.snaps=byEnd.map(a=>{apply(st,a,null);return{t:a.E,st:cloneSt(st)};});
+  PLAN.total=Math.max(0,...A.map(a=>a.E));PLAN.byStart=byStart;
+}
+function stateAt(tt){
+  if(!PLAN)return W.init;const S=PLAN.snaps;let lo=0,hi=S.length-1,r=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(S[m].t<=tt+1e-9){r=m;lo=m+1;}else hi=m-1;}
+  return r<0?W.init:S[r].st;
+}
+function goalOk(st,g){
+  for(const [s,v] of Object.entries(st.stacks)){const j=v.indexOf(g.c);if(j<0)continue;
+    return W.stackDock[s]===g.d&&v.slice(j+1).every(c=>W.isGoal(c));}
+  return false;
+}
+function describe(a){
+  const K=U(a.k),C=U(a.c);
+  if(a.kind==='unstack')return`${K} coge ${C} de ${U(a.s)}`;
+  if(a.kind==='stack')return`${K} deja ${C} en ${U(a.s)}${a.x&&a.x!==a.s?` sobre ${U(a.x)}`:''}`;
+  if(a.kind==='unload'){const b=W.belts[a.b];return`${K} pone ${C} en la cinta ${U(a.b)}${b?` hacia ${U(b.to)}`:''}`;}
+  if(a.kind==='load')return`${K} recoge ${C} de la cinta ${U(a.b)}`;
+  return esc(a.raw);
+}
+
+/* ---------- dynamic frame ---------- */
+function draw(){
+  const st=stateAt(t),act=PLAN?PLAN.byStart.filter(a=>a.T<=t+1e-9&&t<a.E-1e-9):[];
+  const hide=new Set(),extra=[],cr={},hl=new Set(act.map(a=>a.c));
+  Object.keys(W.cranes).forEach(k=>{const d=dockOfCrane(k);cr[k]={x:st.tx[k]??(d?(d.g.s0+d.g.s1)/2:0),y:d?d.g.rest:0,c:st.hold[k]||null};});
+  const beltC=(b,c,since,arr)=>{const B=W.belts[b];if(!B||!B.P)return;const u=ease(Math.min(1,Math.max(0,(t-since)/Math.max(.01,arr-since))));const p=bez(B.P,u);extra.push([c,p[0],p[1]-9-CH]);return u;};
+  const moving={};
+  act.forEach(a=>{
+    const k=a.k,d=dockOfCrane(k);if(!d||!cr[k])return;const p=(t-a.T)/a.D,tx=targetX(a);
+    const from=st.tx[k]??cr[k].x,G=d.g;
+    let ty=G.y-CH;
+    if(a.kind==='unstack'){const v=st.stacks[a.s]||[],j=v.indexOf(a.c);ty=G.y-(Math.max(j,0)+1)*CH;}
+    if(a.kind==='stack')ty=G.y-((st.stacks[a.s]||[]).length+1)*CH;
+    const sy=ty-1;
+    cr[k].x=tx===undefined?from:lerp(from,tx,ease(p/a.m));
+    cr[k].y=p<a.m?G.rest:p<a.g?lerp(G.rest,sy,ease((p-a.m)/(a.g-a.m))):p<.95?lerp(sy,G.rest,ease((p-a.g)/(.95-a.g))):G.rest;
+    if(a.kind==='unstack'){if(p>=a.g){hide.add(a.c);cr[k].c=a.c;}else cr[k].c=null;}
+    if(a.kind==='stack'){if(p>=a.g){cr[k].c=null;extra.push([a.c,stackX(a.s),ty]);}else cr[k].c=a.c;}
+    if(a.kind==='unload'){if(p>=a.g){cr[k].c=null;moving[a.b]=beltC(a.b,a.c,a.T+a.g*a.D,a.arrival);}else cr[k].c=a.c;}
+    if(a.kind==='load'){if(p>=a.g){hide.add(a.c);cr[k].c=a.c;}else cr[k].c=null;}
+  });
+  const sat=new Set(W.goals.filter(g=>goalOk(st,g)).map(g=>g.c));
+  let s='';
+  Object.entries(st.stacks).forEach(([sn,v])=>{const x=stackX(sn),d=W.dock(W.stackDock[sn]);if(x===undefined||!d)return;
+    v.forEach((c,j)=>{if(!hide.has(c))s+=boxSVG(c,x,d.g.y-(j+1)*CH,hl.has(c),sat.has(c),j>=d.maxH);});});
+  Object.entries(st.belt).forEach(([b,c])=>{if(c&&!hide.has(c))moving[b]=beltC(b,c,st.since[b]??-1,st.arr[b]??0);});
+  extra.forEach(([c,x,y])=>{s+=boxSVG(c,x,y,hl.has(c),sat.has(c));});
+  Object.entries(cr).forEach(([k,o])=>{const d=dockOfCrane(k);if(!d)return;const top=d.g.beam,col=W.cranes[k].col;
+    s+=`<path d="M${o.x-9} ${top+6}L${o.x-CW/2+5} ${o.y}M${o.x+9} ${top+6}L${o.x+CW/2-5} ${o.y}" stroke="#cfd8e1" stroke-width="1.3"/>`;
+    s+=`<rect x="${o.x-CW/2-3}" y="${o.y-5}" width="${CW+6}" height="6" rx="1.5" fill="#2b3138" stroke="${col}" stroke-width="1.4"/>`;
+    if(o.c)s+=boxSVG(o.c,o.x,o.y+1,hl.has(o.c),false);
+    s+=`<rect x="${o.x-17}" y="${top-14}" width="34" height="16" rx="3" fill="#2b3138" stroke="${col}" stroke-width="2"/><rect x="${o.x-17}" y="${top-14}" width="34" height="4" rx="2" fill="${col}"/>`;
+  });
+  $('sDyn').innerHTML=s;
+  Object.keys(W.belts).forEach(b=>{const el=document.getElementById('rl-'+b);if(el)el.setAttribute('stroke-dashoffset',moving[b]>0&&moving[b]<1?(-(t*60)%11).toFixed(2):'0');});
+  panels(st,act,sat);
+}
+
+/* ---------- panels ---------- */
+let lastList='';
+function panels(st,act,sat){
+  const tot=PLAN?PLAN.total:0;
+  $('clk').textContent=t.toFixed(1)+' s';
+  $('clkSub').textContent=PLAN?`de ${tot.toFixed(1)} s · t plan ${(t*PLAN.unit).toFixed(PLAN.unit<1?3:1)}`:'sin plan';
+  $('seek').value=t;
+  $('nowT').textContent=act.length?`${act.length} a la vez`:'';
+  $('active').innerHTML=!PLAN?'<p class="empty">Carga un plan para reproducirlo.</p>':act.length?act.map(a=>{const p=Math.min(100,Math.max(0,(t-a.T)/a.D*100)),col=W.cranes[a.k]?.col||'#999';
+    return`<div class="act"><p><span class="dot" style="background:${col}"></span>${describe(a)}</p><code>${esc(a.raw)}</code><div class="prog"><i style="width:${p.toFixed(1)}%;background:${col}"></i></div></div>`;}).join(''):`<p class="empty">${t>=tot-1e-9&&tot>0?'Plan terminado.':'Ninguna acción en curso.'}</p>`;
+  $('goals').innerHTML=W.goals.map(g=>`<span class="g${sat.has(g.c)?' ok':''}">${sat.has(g.c)?'✓':'○'} ${U(g.c)} → ${U(g.d)}</span>`).join('')||'<p class="empty">El problema no tiene objetivos available.</p>';
+  $('goalSum').textContent=W.goals.length?`${sat.size} de ${W.goals.length}`:'';
+  if(!PLAN)return;
+  const errOf={};PLAN.errs.forEach(e=>{(errOf[e.i]||(errOf[e.i]=[])).push(e.msg);});
+  const key=PLAN.byStart.map(a=>a.E<=t+1e-9?'d':a.T<=t+1e-9?'a':'p').join('');
+  if(key!==lastList){lastList=key;
+    $('list').innerHTML=PLAN.byStart.map((a,n)=>{const cl=key[n]==='d'?'done':key[n]==='a'?'on':'',col=W.cranes[a.k]?.col||'#999';
+      return`<div class="row ${cl}${errOf[a.i]?' err':''}" data-t="${a.T}" tabindex="0"><span class="t">${a.T.toFixed(a.T%1?2:0)}</span><span class="d"><span class="dot" style="background:${col}"></span><span>${describe(a)}</span></span><code style="grid-column:2">${esc(a.raw)}</code>${errOf[a.i]?`<span class="e">${errOf[a.i].map(esc).join(' · ')}</span>`:''}</div>`;}).join('');
+    const on=$('list').querySelector('.row.on')||$('list').querySelector('.row:not(.done)');
+    if(on){const L=$('list');L.scrollTop=Math.max(0,on.getBoundingClientRect().top-L.getBoundingClientRect().top+L.scrollTop-L.clientHeight/3);}
+  }
+}
+function verdict(){
+  const v=$('verdict');if(!PLAN){v.textContent='';return;}
+  const okAll=W.goals.every(g=>goalOk(PLAN.final,g));
+  v.style.color=PLAN.errs.length||!okAll?'var(--bad)':'var(--ok)';
+  v.textContent=PLAN.errs.length?`${PLAN.errs.length} ${PLAN.errs.length>1?'errores':'error'} en el plan`:okAll?`Objetivos cumplidos en ${PLAN.total.toFixed(1)} s`:'El plan no cumple todos los objetivos';
+  const mt=PLAN.meta,pasos=new Set(PLAN.acts.map(a=>a.T)).size;
+  $('planSum').textContent=`${PLAN.acts.length} acciones · ${pasos} pasos${mt.planificador?' · '+mt.planificador.split(' ')[0]:''}`;
+  $('ticks').innerHTML=PLAN.byStart.map(a=>`<i style="left:${(PLAN.total?a.T/PLAN.total*100:0).toFixed(2)}%;background:${W.cranes[a.k]?.col||'#999'}"></i>`).join('');
+  $('seek').max=PLAN.total||1;
+}
+function showErrs(list){const m=$('msg');if(!list.length){m.className='';m.innerHTML='';return;}
+  m.className='on';m.innerHTML=`<b>Revisa esto:</b><ul>${list.slice(0,6).map(x=>`<li>${x}</li>`).join('')}</ul>${list.length>6?`… y ${list.length-6} más.`:''}`;}
+
+/* ---------- loading ---------- */
+function setProblem(text,name){
+  const nw=parseProblem(text);W=nw;layout();buildStatic();names.prob=name;$('fProb').textContent=name;
+  W.warn=W.docks.flatMap(d=>d.stacks.filter(st=>W.init.stacks[st].length>d.maxH).map(st=>`Estado inicial: ${U(st)} tiene ${W.init.stacks[st].length} contenedores y la altura máxima de ${U(d.name)} es ${d.maxH}.`));
+  if(PLAN)setPlan(PLAN.text,names.plan);else{verdict();draw();showErrs(W.warn);}
+}
+function setPlan(text,name){
+  const p=parsePlan(text);p.text=text;PLAN=p;simulate();names.plan=name;$('fPlan').textContent=name;
+  t=0;lastList='';pause();verdict();draw();
+  showErrs((W.warn||[]).concat(PLAN.errs.map(e=>`Acción ${PLAN.acts[e.i].T.toFixed(PLAN.acts[e.i].T%1?2:0)} · <code>${esc(PLAN.acts[e.i].raw)}</code>: ${esc(e.msg)}`)));
+}
+function markUser(){sample=false;$('sampleTag').style.display='none';}
+function readFile(file,kind){
+  const r=new FileReader();r.onload=()=>{const txt=String(r.result);
+    const k=kind||(/\(\s*define\s*\(\s*problem/i.test(txt)?'prob':'plan');
+    try{if(k==='prob')setProblem(txt,file.name);
+      else{setPlan(txt,file.name);$('paste').classList.remove('on');}
+      markUser();}catch(e){showErrs([esc(e.message)]);}};
+  r.readAsText(file);
+}
+$('inProb').onchange=e=>{if(e.target.files[0])readFile(e.target.files[0],'prob');e.target.value='';};
+$('inPlan').onchange=e=>{if(e.target.files[0])readFile(e.target.files[0],'plan');e.target.value='';};
+$('bPlan').onclick=()=>{const p=$('paste');p.classList.toggle('on');if(p.classList.contains('on')){$('planTxt').value=PLAN?PLAN.text:'';$('planTxt').focus();}};
+$('bCancel').onclick=()=>$('paste').classList.remove('on');
+$('bLoadTxt').onclick=()=>{try{setPlan($('planTxt').value,'pegado');markUser();$('paste').classList.remove('on');}catch(e){showErrs([esc(e.message)]);}};
+let dc=0;
+addEventListener('dragenter',e=>{e.preventDefault();dc++;$('drop').classList.add('on');});
+addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').classList.remove('on');}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').classList.remove('on');[...(e.dataTransfer?.files||[])].forEach(f=>readFile(f));});
+
+/* ---------- transport ---------- */
+const ICON_PLAY='<path d="M7 4l14 8-14 8z"/>',ICON_PAUSE='<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+function play(){if(!PLAN)return;if(t>=PLAN.total-1e-9)t=0;playing=true;last=performance.now();$('icoPlay').innerHTML=ICON_PAUSE;$('bPlay').setAttribute('aria-label','Pausa');requestAnimationFrame(loop);}
+function pause(){playing=false;$('icoPlay').innerHTML=ICON_PLAY;$('bPlay').setAttribute('aria-label','Reproducir');}
+function loop(now){if(!playing)return;t=Math.min(PLAN.total,t+(now-last)/1000*speed);last=now;draw();if(t>=PLAN.total){pause();draw();return;}requestAnimationFrame(loop);}
+function seek(x){t=Math.max(0,Math.min(PLAN?PLAN.total:0,x));if(!playing)draw();}
+const starts=()=>PLAN?[...new Set(PLAN.byStart.map(a=>a.T))]:[];
+$('bPlay').onclick=()=>playing?pause():play();
+$('bRestart').onclick=()=>{seek(0);};
+$('bNext').onclick=()=>{const n=starts().find(x=>x>t+1e-6);seek(n??(PLAN?PLAN.total:0));};
+$('bPrev').onclick=()=>{const p=starts().filter(x=>x<t-1e-6).pop();seek(p??0);};
+$('bSpeed').onclick=()=>{const v=[.5,1,2,4];speed=v[(v.indexOf(speed)+1)%v.length];$('bSpeed').textContent=String(speed).replace('.',',')+'×';};
+$('seek').oninput=e=>seek(+e.target.value);
+$('list').onclick=e=>{const r=e.target.closest('.row');if(r)seek(+r.dataset.t);};
+$('list').onkeydown=e=>{const r=e.target.closest('.row');if(r&&e.key==='Enter')seek(+r.dataset.t);};
+addEventListener('keydown',e=>{if(e.target.closest('textarea,input[type=file]'))return;
+  if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();playing?pause():play();}
+  else if(e.key==='ArrowRight'&&e.target.type!=='range'){e.preventDefault();$('bNext').click();}
+  else if(e.key==='ArrowLeft'&&e.target.type!=='range'){e.preventDefault();$('bPrev').click();}
+  else if(e.key==='Home'){seek(0);}});
+
+/* ---------- boot ---------- */
+/* no se guarda nada entre sesiones: siempre arranca con el ejemplo del enunciado.
+   Se borra lo que pudieran haber guardado versiones anteriores del visor */
+try{localStorage.removeItem('pv.prob');localStorage.removeItem('pv.plan');}catch(e){}
+setProblem(SAMPLE_PROBLEM,'problema.pddl');
+setPlan(SAMPLE_PLAN,'plan óptimo (12 acciones)');
+}
+</script>
+</body>
+</html>

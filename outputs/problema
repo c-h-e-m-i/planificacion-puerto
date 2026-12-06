@@ -1,0 +1,22 @@
+; planificador: lpg (./planners/lpg)
+; dominio: dominio.pddl
+; problema: problema.pddl
+; semilla: ninguna
+; timeout: 240s
+; estado: ok
+; tiempo: 63.12s
+; soluciones: 1 (pedidas: 1)
+; acciones: 12
+; pasos_paralelos: 10
+0.000: (unstack k2 c8 s4 d2 h1 h2 c4) [0.001]
+0.001: (stack-normal k2 c8 s6 d2 h3 h1 h2 c6) [0.001]
+0.002: (unstack k2 c4 s4 d2 h0 h1 s4) [0.001]
+0.003: (unload k2 c4 t2 d2 d1) [0.001]
+0.004: (load k1 c4 t2 d2 d1) [0.001]
+0.004: (unstack k2 c2 s5 d2 h2 h3 c3) [0.001]
+0.005: (stack-goal k1 c4 s2 d1 h3 h2 h3 c10) [0.001]
+0.005: (stack-normal k2 c2 s4 d2 h3 h0 h1 s4) [0.001]
+0.006: (unstack k2 c3 s5 d2 h1 h2 c5) [0.001]
+0.007: (unload k2 c3 t2 d2 d1) [0.001]
+0.008: (load k1 c3 t2 d2 d1) [0.001]
+0.009: (stack-goal k1 c3 s1 d1 h3 h2 h3 c7) [0.001]

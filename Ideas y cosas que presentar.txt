@@ -1,4 +1,6 @@
 - Animación de los resultados
+- Probar distintas semillas y lanzarlo muchas veces a ver en cuántas encuentra el óptimo al principio.
+- Cambiar la métrica de OPTIC para que minimice acciones en vez de pasos temporales.
 
 PARA LA PRESENTACIÓN:
 - 

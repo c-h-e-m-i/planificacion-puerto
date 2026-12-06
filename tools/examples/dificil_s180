@@ -1,0 +1,24 @@
+; planificador: optic (./planif/optic-clp)
+; dominio: dominio.pddl
+; problema: dificil_s180.pddl
+; semilla: ninguna
+; timeout: 240s
+; estado: ok
+; tiempo: 2.26s
+; soluciones: 0 (pedidas: 1)
+; acciones: 14
+; pasos_paralelos: 8
+0.000: (unstack k2 c9 s5 d2 h3 h4 c8) [0.001]
+0.000: (unstack k4 c13 s8 d3 h0 h1 s8) [0.001]
+0.001: (unstack k3 c8 s5 d2 h2 h3 c7) [0.001]
+0.001: (stack-normal k2 c9 s6 d2 h4 h3 h4 c12) [0.001]
+0.002: (unstack k2 c7 s5 d2 h1 h2 c6) [0.001]
+0.002: (stack-normal k3 c8 s3 d2 h4 h1 h2 c2) [0.001]
+0.003: (unload k4 c13 t5 d3 d2) [0.001]
+0.003: (unload k2 c7 t1 d2 d3) [0.001]
+0.004: (unstack k2 c6 s5 d2 h0 h1 s5) [0.001]
+0.004: (load k4 c7 t1 d2 d3) [0.001]
+0.005: (unload k2 c6 t1 d2 d3) [0.001]
+0.006: (load k5 c6 t1 d2 d3) [0.001]
+0.006: (stack-normal k4 c7 s8 d3 h2 h0 h1 s8) [0.001]
+0.007: (stack-goal k5 c6 s8 d3 h2 h1 h2 c7) [0.001]

@@ -1,0 +1,9 @@
+# nivel = dificil
+# semilla = 180
+n_muelles = 3,
+pilas = [1, 6, 1],
+alturas_max = [6, 4, 2],
+gruas = [1, 2, 3],
+contenedores = [[1], [0, 1, 3, 4, 3, 0], [1]],
+contenedores_obj = [(1, 3, 0, 2)],  # (muelle_origen, pila, altura, muelle_destino)
+cintas = [(1, 2), (2, 0), (0, 1), (1, 0), (2, 1)],
